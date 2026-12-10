@@ -1,0 +1,77 @@
+package slaphax.module;
+
+import slaphax.module.property.impl.SliderScale;
+import slaphax.asm.RequiresPlayer;
+import slaphax.event.bus.Listener;
+import slaphax.event.bus.Priorities;
+import slaphax.event.bus.annotations.EventLink;
+import slaphax.event.impl.EventPacket;
+import slaphax.event.impl.EventUpdate;
+import slaphax.module.property.impl.EnumProperty;
+import slaphax.utils.lag.LagManager;
+import slaphax.module.property.impl.doubleproperty.DoubleProperty;
+import slaphax.module.property.impl.doubleproperty.DoubleValue;
+import slaphax.module.property.impl.rangeproperty.RangeProperty;
+import slaphax.module.property.impl.rangeproperty.RangeValue;
+import slaphax.utils.minecraft.PlayerUtils;
+import slaphax.utils.rotations.RotationUtils;
+import slaphax.utils.timer.MSTimer;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.network.play.server.S12PacketEntityVelocity;
+
+/**
+ * Applies the knockback at once, but holds all of our outgoing packets for the delay, in order. The server keeps
+ * not hearing from us while the knockback is in flight, so our position lands late from the attacker's side. Holding
+ * only movement let swings and attacks overtake it, which Grim flags as packets out of order (Post).
+ */
+@ModuleInfo(name = "KnockbackDelay", category = ModuleCategory.COMBAT, tier = ModuleTier.BLATANT)
+public class KnockbackDelay extends Module {
+
+    public enum DelayMode {Normal, AntiCombo}
+
+    public final RangeProperty delay = new RangeProperty("Delay (ms)", new RangeValue(0, 300, 80, 150, 10));
+    public final EnumProperty<DelayMode> mode = new EnumProperty<>("Mode", DelayMode.AntiCombo);
+    public final DoubleProperty cooldown = new DoubleProperty("Cooldown (ms)", new DoubleValue(0, 3000, 800, 10), SliderScale.LOG);
+    private final MSTimer releaseTimer = new MSTimer();
+    private final MSTimer cdTimer = new MSTimer();
+    private long lag = 0;
+    private boolean lagging = false;
+
+    @Override
+    protected void onDisable() {
+        stopHolding();
+    }
+
+    @EventLink
+    public Listener<EventUpdate.Pre> preListener = event -> {
+        if (lagging && releaseTimer.finished(lag))
+            stopHolding();
+    };
+
+    private void stopHolding() {
+        LagManager.releaseDelayedOutgoingFor(KnockbackDelay.class);
+        LagManager.undelayOutgoing(KnockbackDelay.class);
+        lagging = false;
+        cdTimer.reset();
+    }
+
+    @RequiresPlayer
+    @EventLink(Priorities.HIGH)
+    public Listener<EventPacket.Incoming.Pre> listener = event -> {
+        if (!(event.getPacket() instanceof S12PacketEntityVelocity))
+            return;
+        S12PacketEntityVelocity p = (S12PacketEntityVelocity) event.getPacket();
+        if (p.getEntityID() != mc.thePlayer.getEntityId())
+            return;
+        if ((p.getMotionX() != 0 || p.getMotionZ() != 0) && !lagging && cdTimer.finished((long) cooldown.getValue().getInput())) {
+            EntityPlayer target = PlayerUtils.getClosestPlayerWithin(5.0);
+            if (mode.getValue() == DelayMode.AntiCombo && target != null && (TargetManager.getTimeSinceLastClientSidedHit(target) <= 200 || TargetManager.getTimeSinceLastClientSidedHit(target) >= 1000) && RotationUtils.getDistanceToEntityBox(target) <= 3)
+                return;
+            lagging = true;
+            lag = (long) delay.getValue().getRandomInRange();
+            releaseTimer.reset();
+            LagManager.delayOutgoing(KnockbackDelay.class, LagManager.ALL_PACKETS, pk -> lag);
+        }
+    };
+
+}

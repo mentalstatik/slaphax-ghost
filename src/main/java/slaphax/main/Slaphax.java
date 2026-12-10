@@ -1,0 +1,154 @@
+package slaphax.main;
+
+import slaphax.command.CommandManager;
+import slaphax.config.ConfigManager;
+import slaphax.config.FriendManager;
+import slaphax.event.EventManager;
+import slaphax.gui.ErrorOverlay;
+import slaphax.gui.click.ClickGuiScreen;
+import slaphax.gui.themes.ThemeManager;
+import slaphax.module.ModuleManager;
+import slaphax.module.CapeHandler;
+import slaphax.notifications.NotificationManager;
+import slaphax.utils.font.Fonts;
+import slaphax.utils.lag.LagManager;
+import slaphax.utils.minecraft.ServerInfo;
+import slaphax.utils.rotations.SilentRotationManager;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+
+public class Slaphax {
+
+    private final String clientName = "Slaphax";
+    private final long clientVersion = 221020L;
+    private final Logger logger = LogManager.getLogger(clientName);
+    private final EventManager eventManager = new EventManager();
+    private final ModuleManager moduleManager = new ModuleManager();
+    private final Fonts fonts = new Fonts();
+    private final ConfigManager configManager = new ConfigManager();
+    private final CommandManager commandManager = new CommandManager();
+    private final ClickGuiScreen clickGuiScreen = new ClickGuiScreen();
+    private final ThemeManager themeManager = new ThemeManager();
+    private final SilentRotationManager silentRotationManager = new SilentRotationManager();
+    private final ServerInfo serverInfo = new ServerInfo();
+    private final NotificationManager notificationManager = new NotificationManager();
+    private final FriendManager friendManager = new FriendManager();
+    private final ErrorOverlay errorOverlay = new ErrorOverlay();
+
+    /** Starts the client. Called by the injector (slaphax.runtime.InjectedLaunch) once the game is running. */
+    public final void initialize() {
+        logger.info("Loading {}, version {}...", clientName, getClientVersionString());
+
+        getEventManager().subscribe(silentRotationManager);
+        getEventManager().subscribe(serverInfo);
+        getEventManager().subscribe(notificationManager);
+        getEventManager().subscribe(new LagManager());
+        getEventManager().subscribe(new slaphax.utils.lag.PingTracker());
+        getEventManager().subscribe(new slaphax.utils.lag.TimerBalance());
+        getEventManager().subscribe(new slaphax.utils.minecraft.BadPacketsManager());
+        getEventManager().subscribe(new slaphax.utils.minecraft.BedwarsTracker());
+        getEventManager().subscribe(errorOverlay);
+
+        logger.info("Subscribed managers");
+
+        logger.info("Loaded {} modules...", String.valueOf(moduleManager.initialize()));
+
+        logger.info("Loaded {} themes...", String.valueOf(themeManager.initialize()));
+
+        logger.info("Loaded {} configs...", String.valueOf(configManager.initialize()));
+
+        clickGuiScreen.init();
+        logger.info("Built ClickGUI.");
+
+        logger.info("Loaded {} commands...", String.valueOf(commandManager.initialize()));
+
+        fonts.initTextures();
+        logger.info("Loaded fonts.");
+
+        CapeHandler.getInstance().init();
+        logger.info("Loaded cape handler.");
+
+        slaphax.utils.java.HitchWatchdog.start();
+
+        logger.info("Loaded {}.", clientName);
+    }
+
+    public String getName() { return clientName; }
+
+    // set by slaphax.runtime.InjectedLaunch
+    private static Slaphax instance;
+
+    public static Slaphax getInstance() { return instance; }
+
+    public static Slaphax getSlaphax() { return instance; }
+
+    public final String getClientName() { return clientName; }
+
+    public final long getClientVersion() { return clientVersion; }
+
+    @Contract(pure = true)
+    public final @NotNull String getClientVersionString() {
+        if (versionString == null)
+            versionString = readJarVersion();
+        return versionString;
+    }
+
+    private static String versionString;
+
+    /**
+     * The release version ("v3.n") from the jar's manifest. The package lookup only works when the class loader
+     * defined the package from the manifest, which the injector's loaders do not always do, so the manifests on the
+     * class path are also searched for Slaphax's own (the one naming the injector as its main class).
+     */
+    private static String readJarVersion() {
+        Package pkg = Slaphax.class.getPackage();
+        if (pkg != null && pkg.getImplementationVersion() != null)
+            return pkg.getImplementationVersion();
+        try {
+            ClassLoader loader = Slaphax.class.getClassLoader();
+            java.util.Enumeration<java.net.URL> manifests = loader != null
+                    ? loader.getResources("META-INF/MANIFEST.MF")
+                    : ClassLoader.getSystemResources("META-INF/MANIFEST.MF");
+            while (manifests.hasMoreElements()) {
+                try (java.io.InputStream in = manifests.nextElement().openStream()) {
+                    java.util.jar.Attributes main = new java.util.jar.Manifest(in).getMainAttributes();
+                    String version = main.getValue("Implementation-Version");
+                    if (version != null && "slaphax.inject.Injector".equals(main.getValue("Main-Class")))
+                        return version;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "dev";
+    }
+
+    public final Logger getLogger() { return logger; }
+
+    public final EventManager getEventManager() { return eventManager; }
+
+    public final ModuleManager getModuleManager() { return moduleManager; }
+
+    public final ErrorOverlay getErrorOverlay() { return errorOverlay; }
+
+    public final Fonts getFonts() { return fonts; }
+
+    public final ConfigManager getConfigManager() { return configManager; }
+
+    public final CommandManager getCommandManager() { return commandManager; }
+
+    public final ClickGuiScreen getClickGuiScreen() {
+        return clickGuiScreen;
+    }
+
+    public final SilentRotationManager getSilentRotationManager() {
+        return silentRotationManager;
+    }
+
+    public final ThemeManager getThemeManager() { return themeManager; }
+
+    public final ServerInfo getServerInfo() { return serverInfo; }
+
+    public final FriendManager getFriendManager() { return friendManager; }
+}

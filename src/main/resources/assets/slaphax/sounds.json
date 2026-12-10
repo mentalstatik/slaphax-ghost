@@ -1,0 +1,12 @@
+{
+  "cmaj0": { "category": "master", "sounds": ["slaphax:cmaj0"] },
+  "cmaj1": { "category": "master", "sounds": ["slaphax:cmaj1"] },
+  "cmaj2": { "category": "master", "sounds": ["slaphax:cmaj2"] },
+  "cmaj3": { "category": "master", "sounds": ["slaphax:cmaj3"] },
+  "cmaj4": { "category": "master", "sounds": ["slaphax:cmaj4"] },
+  "cmaj5": { "category": "master", "sounds": ["slaphax:cmaj5"] },
+  "cmaj6": { "category": "master", "sounds": ["slaphax:cmaj6"] },
+  "cmaj7": { "category": "master", "sounds": ["slaphax:cmaj7"] },
+  "tick":  { "category": "master", "sounds": ["slaphax:tick"] },
+  "click": { "category": "master", "sounds": ["slaphax:click"] }
+}
