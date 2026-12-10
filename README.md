@@ -17,3 +17,8 @@ There is also an Uninject button, which will automatically remove the client and
 
 # How to download
 Either download from the website under the Ghost tab, or right here from the GitHub.
+
+# Requirements
+[Java](https://www.java.com/en/) 8, 17, or 21.
+
+Minecraft 1.8.9, might end up making smth for 1.21.11 if I ever feel like it.
